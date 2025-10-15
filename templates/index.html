@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Hola Mundo</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        #map {
+            height: 500px;
+            width: 100%;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border: 3px solid white;
+        }
+        
+        .info-panel {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .coordinates {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: white;
+            font-size: 1.2em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗺️ Mapa Hola Mundo con Flask 🌍</h1>
+        
+        <div id="map"></div>
+        
+        <div class="info-panel">
+            <h3>📍 Información del Mapa</h3>
+            <div id="map-info" class="loading">
+                Cargando información del mapa...
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Variable para el mapa
+        let map;
+        
+        // Inicializar el mapa
+        async function initMap() {
+            try {
+                // Obtener configuración del mapa desde la API
+                const response = await fetch('/api/hello');
+                const data = await response.json();
+                
+                // Crear el mapa
+                map = L.map('map').setView([data.coordinates.lat, data.coordinates.lng], data.zoom);
+                
+                // Agregar capa de tiles
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+                
+                // Cargar marcadores
+                await loadMarkers();
+                
+                // Actualizar información
+                updateMapInfo(data);
+                
+            } catch (error) {
+                console.error('Error inicializando el mapa:', error);
+                document.getElementById('map-info').innerHTML = `
+                    <p style="color: red;">❌ Error cargando el mapa: ${error.message}</p>
+                `;
+            }
+        }
+        
+        // Cargar marcadores desde la API
+        async function loadMarkers() {
+            try {
+                const response = await fetch('/api/markers');
+                const markers = await response.json();
+                
+                markers.forEach(marker => {
+                    const leafletMarker = L.marker([marker.lat, marker.lng])
+                        .addTo(map)
+                        .bindPopup(`
+                            <div style="text-align: center;">
+                                <h4 style="margin: 5px 0; color: #667eea;">🎉 ${marker.title}</h4>
+                                <p style="margin: 5px 0;">${marker.description}</p>
+                                <small style="color: #666;">
+                                    📍 ${marker.lat.toFixed(4)}, ${marker.lng.toFixed(4)}
+                                </small>
+                            </div>
+                        `)
+                        .openPopup();
+                });
+                
+            } catch (error) {
+                console.error('Error cargando marcadores:', error);
+            }
+        }
+        
+        // Actualizar información del mapa
+        function updateMapInfo(data) {
+            document.getElementById('map-info').innerHTML = `
+                <p><strong>🎯 Mensaje:</strong> ${data.message}</p>
+                <div class="coordinates">
+                    <strong>🌐 Coordenadas del centro:</strong><br>
+                    Latitud: ${data.coordinates.lat}°<br>
+                    Longitud: ${data.coordinates.lng}°<br>
+                    Zoom: ${data.zoom}x
+                </div>
+                <p style="margin-top: 15px; color: #666;">
+                    📌 Haz clic en los marcadores para ver más información
+                </p>
+            `;
+        }
+        
+        // Inicializar cuando se carga la página
+        document.addEventListener('DOMContentLoaded', initMap);
+    </script>
+</body>
+</html>
